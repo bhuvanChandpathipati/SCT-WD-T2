@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Stopwatch</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/tabler-icons.min.css"/>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #1a1a2e;
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      color: #e0e0e0;
+    }
+
+    .sw-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 2rem 1rem;
+      gap: 1.5rem;
+      width: 100%;
+      max-width: 460px;
+    }
+
+    h1 {
+      font-size: 22px;
+      font-weight: 500;
+      color: #ffffff;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+    }
+
+    .display-card {
+      background: #16213e;
+      border: 1px solid #0f3460;
+      border-radius: 16px;
+      padding: 2rem 3rem;
+      text-align: center;
+      width: 100%;
+      box-shadow: 0 4px 24px rgba(0,0,0,0.4);
+    }
+
+    .time-main {
+      font-size: 60px;
+      font-weight: 500;
+      letter-spacing: 3px;
+      color: #ffffff;
+      font-family: 'Courier New', monospace;
+      line-height: 1;
+    }
+
+    .time-ms {
+      font-size: 34px;
+      font-weight: 400;
+      color: #a0a0c0;
+      font-family: 'Courier New', monospace;
+    }
+
+    .status-badge {
+      display: inline-block;
+      font-size: 12px;
+      padding: 4px 14px;
+      border-radius: 999px;
+      margin-top: 14px;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      font-weight: 500;
+    }
+
+    .status-badge.running  { background: #0d4f3c; color: #4ade80; }
+    .status-badge.paused   { background: #4a3500; color: #fbbf24; }
+    .status-badge.stopped  { background: #2a2a40; color: #9090b0; }
+
+    .controls {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .btn {
+      padding: 11px 28px;
+      border-radius: 10px;
+      font-size: 15px;
+      font-weight: 500;
+      cursor: pointer;
+      border: 1px solid #2a2a50;
+      background: #16213e;
+      color: #e0e0e0;
+      transition: transform 0.1s, background 0.15s, border-color 0.15s;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .btn:hover  { background: #1e2d52; border-color: #3a3a70; }
+    .btn:active { transform: scale(0.97); }
+
+    .btn.danger  { color: #f87171; border-color: #7f1d1d; }
+    .btn.danger:hover { background: #2a1010; }
+
+    .btn.success { color: #4ade80; border-color: #14532d; }
+    .btn.success:hover { background: #0d2a1a; }
+
+    .btn:disabled { opacity: 0.35; cursor: not-allowed; transform: none; }
+
+    .laps-section {
+      width: 100%;
+      display: none;
+    }
+
+    .laps-header {
+      display: flex;
+      justify-content: space-between;
+      font-size: 13px;
+      color: #7070a0;
+      margin-bottom: 8px;
+      padding: 0 2px;
+    }
+
+    .lap-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-height: 280px;
+      overflow-y: auto;
+      padding-right: 2px;
+    }
+
+    .lap-list::-webkit-scrollbar { width: 4px; }
+    .lap-list::-webkit-scrollbar-track { background: transparent; }
+    .lap-list::-webkit-scrollbar-thumb { background: #2a2a50; border-radius: 4px; }
+
+    .lap-item {
+      background: #16213e;
+      border: 1px solid #1e2a4a;
+      border-radius: 10px;
+      padding: 11px 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 14px;
+      transition: background 0.15s;
+    }
+
+    .lap-num   { color: #7070a0; font-size: 13px; min-width: 50px; }
+    .lap-time  { font-family: 'Courier New', monospace; font-weight: 500; color: #ffffff; }
+    .lap-split { font-family: 'Courier New', monospace; font-size: 13px; color: #6060a0; }
+
+    .lap-item.fastest { border-color: #14532d; background: #0a1f14; }
+    .lap-item.fastest .lap-time { color: #4ade80; }
+
+    .lap-item.slowest { border-color: #7f4f00; background: #1f1400; }
+    .lap-item.slowest .lap-time { color: #fbbf24; }
+  </style>
+</head>
+<body>
+
+<div class="sw-wrap">
+  <h1>⏱ Stopwatch</h1>
+
+  <div class="display-card">
+    <div>
+      <span class="time-main" id="time-display">00:00</span><span class="time-ms" id="ms-display">.000</span>
+    </div>
+    <div>
+      <span class="status-badge stopped" id="status-badge">stopped</span>
+    </div>
+  </div>
+
+  <div class="controls">
+    <button class="btn success" id="btn-start" onclick="handleStart()">
+      <i class="ti ti-player-play"></i> Start
+    </button>
+    <button class="btn" id="btn-lap" onclick="handleLap()" disabled>
+      <i class="ti ti-flag"></i> Lap
+    </button>
+    <button class="btn danger" id="btn-reset" onclick="handleReset()" disabled>
+      <i class="ti ti-refresh"></i> Reset
+    </button>
+  </div>
+
+  <div class="laps-section" id="laps-section">
+    <div class="laps-header">
+      <span id="lap-count-label">0 laps</span>
+      <span id="lap-best-label"></span>
+    </div>
+    <div class="lap-list" id="lap-list"></div>
+  </div>
+</div>
+
+<script>
+  let startTime = 0, elapsed = 0, timerRef = null, running = false;
+  let laps = [];
+
+  function pad(n, len = 2) {
+    return String(Math.floor(n)).padStart(len, '0');
+  }
+
+  function formatTime(ms) {
+    const m   = Math.floor(ms / 60000);
+    const s   = Math.floor((ms % 60000) / 1000);
+    const ms3 = ms % 1000;
+    return { main: `${pad(m)}:${pad(s)}`, ms: `.${pad(ms3, 3)}` };
+  }
+
+  function tick() {
+    elapsed = Date.now() - startTime;
+    const { main, ms } = formatTime(elapsed);
+    document.getElementById('time-display').textContent = main;
+    document.getElementById('ms-display').textContent  = ms;
+  }
+
+  function handleStart() {
+    const btn   = document.getElementById('btn-start');
+    const badge = document.getElementById('status-badge');
+
+    if (!running) {
+      startTime = Date.now() - elapsed;
+      timerRef  = setInterval(tick, 30);
+      running   = true;
+      btn.innerHTML = '<i class="ti ti-player-pause"></i> Pause';
+      badge.textContent = 'running';
+      badge.className   = 'status-badge running';
+      document.getElementById('btn-lap').disabled   = false;
+      document.getElementById('btn-reset').disabled = false;
+    } else {
+      clearInterval(timerRef);
+      running = false;
+      btn.innerHTML = '<i class="ti ti-player-play"></i> Resume';
+      badge.textContent = 'paused';
+      badge.className   = 'status-badge paused';
+      document.getElementById('btn-lap').disabled = true;
+    }
+  }
+
+  function handleLap() {
+    const lapTotal = elapsed;
+    const prevTotal = laps.reduce((a, l) => a + l.split, 0);
+    const split = lapTotal - prevTotal;
+    laps.unshift({ num: laps.length + 1, total: lapTotal, split });
+    renderLaps();
+  }
+
+  function handleReset() {
+    clearInterval(timerRef);
+    running = false; elapsed = 0; startTime = 0; laps = [];
+    document.getElementById('time-display').textContent = '00:00';
+    document.getElementById('ms-display').textContent   = '.000';
+    const btn = document.getElementById('btn-start');
+    btn.innerHTML = '<i class="ti ti-player-play"></i> Start';
+    const badge = document.getElementById('status-badge');
+    badge.textContent = 'stopped';
+    badge.className   = 'status-badge stopped';
+    document.getElementById('btn-lap').disabled   = true;
+    document.getElementById('btn-reset').disabled = true;
+    document.getElementById('laps-section').style.display = 'none';
+  }
+
+  function renderLaps() {
+    const sec = document.getElementById('laps-section');
+    sec.style.display = laps.length ? 'block' : 'none';
+
+    const splits  = laps.map(l => l.split);
+    const minSplit = Math.min(...splits);
+    const maxSplit = Math.max(...splits);
+
+    document.getElementById('lap-count-label').textContent =
+      `${laps.length} lap${laps.length !== 1 ? 's' : ''}`;
+
+    const best = formatTime(minSplit);
+    document.getElementById('lap-best-label').textContent =
+      laps.length > 1 ? `best ${best.main}${best.ms}` : '';
+
+    const list = document.getElementById('lap-list');
+    list.innerHTML = laps.map((l, i) => {
+      const isFast = laps.length > 1 && l.split === minSplit;
+      const isSlow = laps.length > 1 && l.split === maxSplit;
+      const cls  = isFast ? 'lap-item fastest' : isSlow ? 'lap-item slowest' : 'lap-item';
+      const tot  = formatTime(l.total);
+      const sp   = formatTime(l.split);
+      const icon = isFast ? '🟢 ' : isSlow ? '🟡 ' : '';
+      return `<div class="${cls}">
+        <span class="lap-num">Lap ${laps.length - i}</span>
+        <span class="lap-time">${icon}${sp.main}${sp.ms}</span>
+        <span class="lap-split">${tot.main}${tot.ms}</span>
+      </div>`;
+    }).join('');
+  }
+</script>
+
+</body>
+</html>
